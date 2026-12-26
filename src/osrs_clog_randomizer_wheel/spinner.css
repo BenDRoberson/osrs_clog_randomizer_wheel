@@ -1,0 +1,119 @@
+.stage {
+  color: var(--st-text-color);
+  font-family: var(--st-font);
+}
+
+/* Wheel */
+.wheel-frame {
+  position: relative;
+  width: min(100%, 26rem);
+  margin: 0 auto;
+  padding-top: 0.75rem;
+}
+.wheel {
+  display: block;
+  width: 100%;
+  will-change: transform;
+}
+.wheel text {
+  fill: #fff;
+  font-weight: 600;
+}
+.slice > :first-child {
+  stroke: rgb(0 0 0 / 45%);
+  stroke-width: 0.6;
+}
+.wheel-rim {
+  fill: none;
+  stroke: #d9a441;
+  stroke-width: 3;
+}
+.wheel-hub {
+  fill: #d9a441;
+  stroke: rgb(0 0 0 / 45%);
+}
+.wheel-pointer {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  border: solid transparent;
+  border-width: 1.6rem 0.8rem 0;
+  border-top-color: var(--st-text-color);
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 60%));
+}
+.wheel.landed .slice:not(.won) {
+  opacity: 0.35;
+}
+
+/* Reel. Card width and gap must match CARD_WIDTH and CARD_STEP in spinner.js. */
+.reel {
+  position: relative;
+  height: 7rem;
+  overflow: hidden;
+  border: 1px solid var(--st-border-color);
+  border-radius: var(--st-base-radius);
+  background: var(--st-secondary-background-color);
+}
+.track {
+  position: absolute;
+  inset: 0.75rem auto 0.75rem 50%;
+  display: flex;
+  gap: 8px;
+  will-change: transform;
+}
+.card {
+  box-sizing: border-box;
+  flex: none;
+  width: 160px;
+  padding: 0.5rem 0.6rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.25rem;
+  text-align: center;
+  border: 1px solid var(--st-border-color);
+  border-bottom: 3px solid #d9a441;
+  border-radius: var(--st-base-radius);
+  background: var(--st-background-color);
+}
+.card-name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.card-detail {
+  overflow: hidden;
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.75;
+}
+/* Notches above and below, so the pointer never covers a name. */
+.reel-pointer::before,
+.reel-pointer::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  border: solid transparent;
+  border-width: 0 0.6rem;
+}
+.reel-pointer::before {
+  top: 0;
+  border-top: 0.9rem solid var(--st-text-color);
+}
+.reel-pointer::after {
+  bottom: 0;
+  border-bottom: 0.9rem solid var(--st-text-color);
+}
+.reel.landed .card:not(.won) {
+  opacity: 0.35;
+}
+.card.won {
+  border-color: #ffb654;
+}

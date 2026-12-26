@@ -1,0 +1,15 @@
+[theme]
+base = "dark"
+primaryColor = "#bd6320"
+backgroundColor = "#15110b"
+secondaryBackgroundColor = "#241d13"
+textColor = "#f1e7d3"
+linkColor = "#ffb654"
+borderColor = "#57472f"
+
+[client]
+# Hides developer controls such as the Deploy button.
+toolbarMode = "viewer"
+
+[browser]
+gatherUsageStats = false
