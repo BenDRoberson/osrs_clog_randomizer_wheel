@@ -20,7 +20,7 @@ Then enter your RSN. Your name is saved in the page address, so bookmark the pag
 
 2. Open a new terminal and run:
 
-   ```
+   ```shell
    uvx --refresh --from https://github.com/BenDRoberson/osrs_clog_randomizer_wheel/archive/refs/heads/main.zip osrs-clog-randomizer-wheel
    ```
 
@@ -36,25 +36,15 @@ It opens in your browser. The first run takes longer while it downloads what it 
 
 **Why is it sometimes a wheel and sometimes a scrolling strip?** Up to 20 options fit on a readable wheel. Anything longer uses the strip, and every option can still win.
 
-## Host it
-
-[Streamlit Community Cloud](https://share.streamlit.io) runs it for free from a GitHub repo. Sign in with GitHub, create an app from this repo, and set the main file path to:
-
-```
-src/osrs_clog_randomizer_wheel/app.py
-```
-
-Unused apps go to sleep and take a moment to wake up.
-
 ## Work on the code
 
-```
+```shell
 uv run osrs-clog-randomizer-wheel
 uv run pytest
 ```
 
 | File | What it does |
-|---|---|
+| --- | --- |
 | `runeprofile.py` | Loads a player's log from the RuneProfile API |
 | `pool.py` | Decides what can be rolled, and the odds |
 | `spinner.py`, `spinner.js`, `spinner.css` | The animated wheel and strip |
@@ -67,7 +57,7 @@ uv run pytest
 
 The item icons are in `src/osrs_clog_randomizer_wheel/icons.zip`. To pick up new items after a game update, run:
 
-```
+```shell
 uv run scripts/update_icons.py
 ```
 
