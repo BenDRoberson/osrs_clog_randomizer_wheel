@@ -43,6 +43,8 @@ uv run osrs-clog-randomizer-wheel
 uv run pytest
 ```
 
+Some of the tests use the app in a real browser, so you need Chrome or Edge installed.
+
 | File | What it does |
 | --- | --- |
 | `runeprofile.py` | Loads a player's log from the RuneProfile API |

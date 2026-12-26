@@ -10,7 +10,7 @@ PAGES = {
 }
 
 
-@pytest.fixture
+@pytest.fixture(scope="session")
 def profile():
     """Build a RuneProfile API response for a player who owns the given items."""
 
@@ -44,6 +44,6 @@ def profile():
     return build
 
 
-@pytest.fixture
+@pytest.fixture(scope="session")
 def log(profile):
     return lambda *args, **kwargs: parse_log(profile(*args, **kwargs))

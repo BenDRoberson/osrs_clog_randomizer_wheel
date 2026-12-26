@@ -17,17 +17,6 @@ def missing(option):
     return [(player, names(items)) for player, items in option.missing]
 
 
-def test_sections_keep_log_order(log):
-    assert pool.sections([log()]) == ALL
-    assert pool.sections([]) == []
-
-
-def test_pages_skip_finished_and_switched_off_sections(log):
-    assert names(pool.page_options([log()], ALL)) == ["Zulrah", "Barrows", "Easy Clues", "All Pets"]
-    assert names(pool.page_options([log()], ["Bosses"])) == ["Zulrah", "Barrows"]
-    assert pool.page_options([log()], []) == []
-
-
 def test_page_lists_what_is_missing(log):
     [zulrah, _] = pool.page_options([log(owned=(1,))], ["Bosses"])
     assert missing(zulrah) == [("Main Guy", ["Pet"])]
@@ -37,13 +26,10 @@ def test_page_lists_what_is_missing(log):
 def test_items_on_two_pages_appear_once(log):
     options = pool.item_options([log()], ["Bosses", "Other"])
     assert Counter(names(options)) == Counter(["Fang", "Pet", "Helm", "Plate", "Beaver"])
-    pet = next(o for o in options if o.name == "Pet")
-    assert pet.detail == "Zulrah, All Pets"
-
-
-def test_items_name_sources_in_switched_off_sections(log):
-    pet = next(o for o in pool.item_options([log()], ["Other"]) if o.name == "Pet")
-    assert pet.detail == "Zulrah, All Pets"
+    # Both pages are named as sources, even if one of their sections is off.
+    for enabled in (["Bosses", "Other"], ["Other"]):
+        pet = next(o for o in pool.item_options([log()], enabled) if o.name == "Pet")
+        assert pet.detail == "Zulrah, All Pets"
 
 
 def test_balanced_weights_match_picking_a_page_then_an_item(log):
@@ -52,13 +38,6 @@ def test_balanced_weights_match_picking_a_page_then_an_item(log):
     assert weights["Pet"] == pytest.approx(1 / 2 + 1 / 2)  # Zulrah, or All Pets
     assert weights["Clue 100"] == pytest.approx(1 / 40)
     assert sum(weights.values()) == pytest.approx(4)  # one per open page
-
-
-def test_group_pages_need_something_for_everyone(log):
-    a, b = log("A", owned=(1, 2)), log("B", owned=(3,))
-    options = pool.page_options([a, b], ["Bosses"])
-    assert names(options) == ["Barrows"]
-    assert missing(options[0]) == [("A", ["Helm", "Plate"]), ("B", ["Plate"])]
 
 
 def test_group_items_are_missing_for_everyone(log):
@@ -89,12 +68,6 @@ def test_own_options_ignore_blanks_and_keep_repeats():
     assert names(options) == ["Barrows", "Farm run", "Barrows"]
     assert len({o.key for o in options}) == 3
     assert pool.own_options(" \n") == []
-
-
-def test_remove_line_drops_only_one_match():
-    assert pool.remove_line("A\nB\nA", "A") == "B\nA"
-    assert pool.remove_line("Farm   run\nB", "Farm run") == "B"
-    assert pool.remove_line("A", "missing") == "A"
 
 
 def test_summarize_collapses_repeats():

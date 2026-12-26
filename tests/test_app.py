@@ -1,4 +1,4 @@
-"""Drive the whole page with a fake API. The animation itself needs a browser."""
+"""Drive the whole page with a fake API. test_browser.py covers the animation."""
 
 from pathlib import Path
 from types import SimpleNamespace
@@ -33,16 +33,17 @@ def api(log):
         yield mock
 
 
-@pytest.fixture(params=[True, False], ids=["icons", "no-icons"])
+@pytest.fixture
 def icons(request, monkeypatch):
-    """The icon file is optional, so everything has to work with and without it."""
+    """Fake icons. The icon file is optional, so a test can also ask for none."""
+    exist = getattr(request, "param", True)
 
     def icon(item_id):
-        return f"data:image/png;base64,{item_id}" if request.param and item_id else ""
+        return f"data:image/png;base64,{item_id}" if exist and item_id else ""
 
     monkeypatch.setattr(ui, "icon", icon)
     monkeypatch.setattr(spinner, "icon", icon)
-    return request.param
+    return exist
 
 
 @pytest.fixture
@@ -119,6 +120,7 @@ def test_roll_a_log_page(app):
     assert "search=" in app.link_button[0].url
 
 
+@pytest.mark.parametrize("icons", [True, False], ids=["icons", "no-icons"], indirect=True)
 def test_result_shows_missing_items_as_slots(app, icons):
     load(app)
     app.pills(key="sections").set_value(["Clues"]).run()
@@ -253,13 +255,15 @@ def test_no_sections(app):
 def test_own_list_works_without_runeprofile(app, api):
     load(app, "", ui.OWN)
     assert "Add at least one option" in app.info[0].value
-    app.text_area(key="own_text").set_value("Barrows\n*Farm* run").run()
+    app.text_area(key="own_text").set_value("Barrows\n\n  *Farm*   run ").run()
     first = roll(app).name
     second = roll(app, "remove").name
     assert {first, second} == {"Barrows", "*Farm* run"}
-    assert app.text_area(key="own_text").value == second
     assert not app.link_button
     assert app.subheader[0].value.replace("\\", "") == second
+    app.button(key="remove").click().run()
+    assert not app.text_area(key="own_text").value.strip()
+    assert "Add at least one option" in app.info[0].value
     api.assert_not_called()
 
 

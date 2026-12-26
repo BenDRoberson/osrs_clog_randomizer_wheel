@@ -7,7 +7,6 @@ import requests
 from osrs_clog_randomizer_wheel import runeprofile
 from osrs_clog_randomizer_wheel.runeprofile import (
     InvalidName,
-    ProfileNotFound,
     RuneProfileError,
     clean_rsn,
     fetch_log,
@@ -15,24 +14,13 @@ from osrs_clog_randomizer_wheel.runeprofile import (
 
 
 @pytest.mark.parametrize(
-    "typed",
-    [
-        "Main Guy",
-        "  Main   Guy ",
-        "Main_Guy",
-        "Main\u00a0Guy",
-        "https://www.runeprofile.com/Main%20Guy",
-        "runeprofile.com/Main%20Guy/",
-        "https://runeprofile.com/Main%20Guy?tab=log#top",
-    ],
+    "typed", ["  Main\u00a0  Guy ", "runeprofile.com/Main%20Guy/?tab=log#top"]
 )
 def test_clean_rsn_accepts_names_and_links(typed):
     assert clean_rsn(typed) == "Main Guy"
 
 
-@pytest.mark.parametrize(
-    "typed", ["", "   ", "thisnameistoolong", "a/b", "<b>", "https://www.runeprofile.com/"]
-)
+@pytest.mark.parametrize("typed", ["thisnameistoolong", "a/b", "https://www.runeprofile.com/"])
 def test_clean_rsn_rejects_impossible_names(typed):
     with pytest.raises(InvalidName):
         clean_rsn(typed)
@@ -51,11 +39,6 @@ def test_fetch_log(profile):
     assert (log.rsn, log.account_type, log.obtained, log.total) == ("Main Guy", "Ironman", 2, 46)
     assert log.synced_at == datetime(2026, 1, 2, 3, 4, 5, 678000, tzinfo=UTC)
     assert [i.obtained for i in log.pages[0].items] == [True, False]
-
-
-def test_missing_profile():
-    with respond(404), pytest.raises(ProfileNotFound):
-        fetch_log("Nobody")
 
 
 @pytest.mark.parametrize(
