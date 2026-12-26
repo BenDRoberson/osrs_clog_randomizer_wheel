@@ -8,7 +8,7 @@ import pytest
 import streamlit as st
 from streamlit.testing.v1 import AppTest
 
-from osrs_clog_randomizer_wheel import runeprofile, ui
+from osrs_clog_randomizer_wheel import runeprofile, spinner, ui
 
 APP = Path(ui.__file__).with_name("app.py")
 
@@ -33,8 +33,20 @@ def api(log):
         yield mock
 
 
+@pytest.fixture(params=[True, False], ids=["icons", "no-icons"])
+def icons(request, monkeypatch):
+    """The icon file is optional, so everything has to work with and without it."""
+
+    def icon(item_id):
+        return f"data:image/png;base64,{item_id}" if request.param and item_id else ""
+
+    monkeypatch.setattr(ui, "icon", icon)
+    monkeypatch.setattr(spinner, "icon", icon)
+    return request.param
+
+
 @pytest.fixture
-def app(api):
+def app(api, icons):
     return AppTest.from_file(str(APP), default_timeout=20)
 
 
@@ -107,6 +119,23 @@ def test_roll_a_log_page(app):
     assert "search=" in app.link_button[0].url
 
 
+def test_result_shows_missing_items_as_slots(app, icons):
+    load(app)
+    app.pills(key="sections").set_value(["Clues"]).run()
+    roll(app)
+    assert "Obtained: :yellow[**0/40**]" in text(app)
+    assert "Missing 40, including:" in text(app)
+    short, full = [h.proto.body for h in app.get("html") if '<ul class="slots">' in h.proto.body]
+    assert (short.count("<li>"), full.count("<li>")) == (ui.MISSING_SHOWN, 40)
+    assert ("base64,100" in short) == icons
+
+
+def test_item_names_cannot_add_html():
+    with patch.object(ui.st, "html") as html:
+        ui._slots([(1, "<b>Bob's</b> & co")])
+    assert "<span>&lt;b&gt;Bob&#x27;s&lt;/b&gt; &amp; co</span>" in html.call_args.args[0]
+
+
 def test_roll_an_item_with_sections_off(app):
     load(app, mode=ui.ITEMS)
     app.pills(key="sections").set_value(["Bosses"]).run()
@@ -143,6 +172,17 @@ def test_changing_a_filter_mid_spin_cancels_it(app):
     land(app, spin_id=old)  # a late message from the cancelled spin
     assert app.session_state["result"] is None
     assert not app.session_state["history"]
+
+
+def test_sound_can_be_switched_off_mid_spin(app):
+    load(app)
+    app.button(key="roll").click().run()
+    spin = app.session_state["spin"].id
+    app.toggle(key="sound").set_value(False).run()
+    assert not app.exception
+    assert app.session_state["spin"].id == spin
+    app.segmented_control(key="mode").set_value(ui.OWN).run()
+    assert app.toggle(key="sound").value is False
 
 
 def test_remove_and_put_back(app):

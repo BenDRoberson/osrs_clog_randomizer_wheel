@@ -8,6 +8,7 @@ from pathlib import Path
 
 import streamlit as st
 
+from osrs_clog_randomizer_wheel.icons import icon
 from osrs_clog_randomizer_wheel.pool import Option, draw
 
 # Up to this many options fit on a wheel with readable labels.
@@ -22,7 +23,9 @@ _component = st.components.v2.component(
     "osrs_spinner",
     html='<div class="stage" role="img"></div>',
     css=(_HERE / "spinner.css").read_text(encoding="utf-8"),
-    js=(_HERE / "spinner.js").read_text(encoding="utf-8"),
+    js="\n".join(
+        (_HERE / name).read_text(encoding="utf-8") for name in ("sound.js", "spinner.js")
+    ),
 )
 
 
@@ -65,16 +68,26 @@ def start_spin(options: Sequence[Option], board: str, rng: random.Random) -> Spi
 
 
 def spinner(
-    options: Sequence[Option], board: str, spin: Spin | None, *, key: str, on_landed: Callable
+    options: Sequence[Option],
+    board: str,
+    spin: Spin | None,
+    *,
+    sound: bool,
+    key: str,
+    on_landed: Callable,
 ) -> None:
     """Show the wheel (few options) or the reel (many), animating `spin` if it is new.
+
+    With no options, it shows a blank wheel.
 
     When an animation ends, `on_landed` runs and `st.session_state[key].landed`
     holds the id of the spin that finished.
     """
     if uses_wheel(options):
         kind = "wheel"
-        shown = [{"name": o.name, "weight": o.weight} for o in options]
+        shown = [
+            {"name": o.name, "weight": o.weight, "icon": icon(o.icon_id)} for o in options
+        ]
     else:
         kind = "reel"
         # Seeded, so the idle cards don't reshuffle on every rerun.
@@ -84,7 +97,8 @@ def spinner(
         data={
             "kind": kind,
             "options": shown,
-            "label": f"{kind.title()} with {len(options)} options",
+            "sound": sound,
+            "label": f"{kind.title()} with {len(options)} options" if options else "Blank wheel",
             "spin": spin
             and {
                 "id": spin.id,
@@ -103,4 +117,4 @@ def _sample(options: Sequence[Option], count: int, rng: random.Random) -> list[O
 
 
 def _card(option: Option) -> dict:
-    return {"name": option.name, "detail": option.detail}
+    return {"name": option.name, "detail": option.detail, "icon": icon(option.icon_id)}

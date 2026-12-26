@@ -28,6 +28,8 @@ It opens in your browser. The first run takes longer while it downloads what it 
 
 ## Questions
 
+**How do I turn off the sound?** Use the switch at the top of the page. Your choice is saved in the page address, like your name.
+
 **It says an item is missing, but I have it.** The app only knows what RuneProfile knows. Check the "synced" time under your name, update your profile from the game, then press Refresh.
 
 **What do the odds options mean?** *Balanced by page* picks a log page first, then a missing item from it, so big pages like Easy Treasure Trails don't take over. *Equal per item* gives every missing item the same chance.
@@ -56,8 +58,25 @@ uv run pytest
 | `runeprofile.py` | Loads a player's log from the RuneProfile API |
 | `pool.py` | Decides what can be rolled, and the odds |
 | `spinner.py`, `spinner.js`, `spinner.css` | The animated wheel and strip |
+| `sound.js` | The sounds, made by the browser. The fanfare is a short list of notes at the top |
 | `ui.py` | The page itself |
+| `theme.css`, `.streamlit/config.toml` | How the page looks |
+| `icons.py` | Reads the item icons |
 
-This is a fan project. It isn't affiliated with Jagex or RuneProfile.
+### Icons
+
+The item icons are in `src/osrs_clog_randomizer_wheel/icons.zip`. To pick up new items after a game update, run:
+
+```
+uv run scripts/update_icons.py
+```
+
+It gets the list of items from RuneProfile and downloads only the missing icons from RuneLite. The page uses the file, so visitors never load icons from either site. If you delete the file, the page still works, just without icons.
+
+## Credits
+
+Created using intellectual property belonging to Jagex Limited under the terms of Jagex's Fan Content Policy. This content is not endorsed by or affiliated with Jagex.
+
+The item icons are Jagex's artwork. This is a fan project, and it isn't affiliated with RuneProfile or RuneLite either.
 
 Heavily done by [Claude](https://claude.com/claude-code).

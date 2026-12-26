@@ -1,11 +1,23 @@
+# Colors and fonts are set here. Frames and layout are in theme.css.
 [theme]
 base = "dark"
-primaryColor = "#bd6320"
-backgroundColor = "#15110b"
-secondaryBackgroundColor = "#241d13"
-textColor = "#f1e7d3"
-linkColor = "#ffb654"
-borderColor = "#57472f"
+primaryColor = "#b35900"
+backgroundColor = "#1d1811"
+secondaryBackgroundColor = "#2b251c"
+textColor = "#f4ead6"
+linkColor = "#ff981f"
+borderColor = "#0e0e0c"
+yellowTextColor = "#ffe000"
+# st.info uses the blues.
+blueTextColor = "#f4ead6"
+blueBackgroundColor = "#494034"
+baseRadius = "none"
+font = "Barlow:https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&display=swap"
+headingFont = "'Jersey 20':https://fonts.googleapis.com/css2?family=Jersey+20&display=swap"
+headingFontSizes = ["2.6rem", "2.4rem", "2.2rem", "1.6rem", "1.4rem", "1.2rem"]
+headingFontWeights = [400, 400, 400, 400, 400, 400]
+paddingTop = "1rem"
+paddingBottom = "2rem"
 
 [client]
 # Hides developer controls such as the Deploy button.

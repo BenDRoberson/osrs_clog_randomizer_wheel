@@ -5,7 +5,7 @@ from collections import Counter
 from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
 
-from osrs_clog_randomizer_wheel.runeprofile import Log, Page
+from osrs_clog_randomizer_wheel.runeprofile import Item, Log, Page
 
 
 @dataclass(frozen=True)
@@ -17,8 +17,11 @@ class Option:
     detail: str = ""
     weight: float = 1.0
     item_id: int | None = None
-    # For log pages: (player, names of the items they still need there).
-    missing: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    # The item whose picture stands for this option.
+    icon_id: int | None = None
+    # For log pages: how many items are on the page, and (player, items they still need).
+    total: int = 0
+    missing: tuple[tuple[str, tuple[Item, ...]], ...] = ()
 
 
 def sections(logs: Sequence[Log]) -> list[str]:
@@ -40,12 +43,22 @@ def page_options(
         if section not in enabled or key in removed:
             continue
         missing = tuple(
-            (log.rsn, tuple(i.name for i in pages[place].items if not i.obtained))
+            (log.rsn, tuple(i for i in pages[place].items if not i.obtained))
             for log, pages in zip(logs, by_player, strict=True)
             if place in pages
         )
-        if len(missing) == len(logs) and all(names for _, names in missing):
-            options.append(Option(key, name, detail=section, missing=missing))
+        if len(missing) == len(logs) and all(items for _, items in missing):
+            items = by_player[0][place].items
+            options.append(
+                Option(
+                    key,
+                    name,
+                    detail=section,
+                    icon_id=items[0].id,  # Often the boss's pet.
+                    total=len(items),
+                    missing=missing,
+                )
+            )
     return options
 
 
@@ -93,6 +106,7 @@ def item_options(
             detail=", ".join(found_on[item_id]),
             weight=weights[item_id] if balanced else 1.0,
             item_id=item_id,
+            icon_id=item_id,
         )
         for item_id, name in names.items()
     ]
@@ -119,6 +133,12 @@ def draw(options: Sequence[Option], rng: random.Random) -> int:
     return rng.choices(range(len(options)), weights=[o.weight for o in options])[0]
 
 
-def summarize(names: Iterable[str]) -> list[str]:
-    """Collapse repeats, so 26 different 'Ancient page' items read as one entry."""
-    return [f"{n} ×{c}" if c > 1 else n for n, c in Counter(names).items()]
+def summarize(items: Iterable[Item]) -> list[tuple[int, str]]:
+    """Collapse repeats, so 26 different 'Ancient page' items read as one entry.
+
+    Returns the id of the first item with each name, and the text to show.
+    """
+    items = list(items)
+    first = {item.name: item.id for item in reversed(items)}
+    counts = Counter(item.name for item in items)
+    return [(first[n], f"{n} ×{c}" if c > 1 else n) for n, c in counts.items()]

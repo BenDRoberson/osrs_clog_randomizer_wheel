@@ -4,12 +4,17 @@ from collections import Counter
 import pytest
 
 from osrs_clog_randomizer_wheel import pool
+from osrs_clog_randomizer_wheel.runeprofile import Item
 
 ALL = ["Bosses", "Clues", "Other"]
 
 
 def names(options):
     return [o.name for o in options]
+
+
+def missing(option):
+    return [(player, names(items)) for player, items in option.missing]
 
 
 def test_sections_keep_log_order(log):
@@ -25,7 +30,8 @@ def test_pages_skip_finished_and_switched_off_sections(log):
 
 def test_page_lists_what_is_missing(log):
     [zulrah, _] = pool.page_options([log(owned=(1,))], ["Bosses"])
-    assert zulrah.missing == (("Main Guy", ("Pet",)),)
+    assert missing(zulrah) == [("Main Guy", ["Pet"])]
+    assert (zulrah.total, zulrah.icon_id) == (2, 1)
 
 
 def test_items_on_two_pages_appear_once(log):
@@ -52,7 +58,7 @@ def test_group_pages_need_something_for_everyone(log):
     a, b = log("A", owned=(1, 2)), log("B", owned=(3,))
     options = pool.page_options([a, b], ["Bosses"])
     assert names(options) == ["Barrows"]
-    assert options[0].missing == (("A", ("Helm", "Plate")), ("B", ("Plate",)))
+    assert missing(options[0]) == [("A", ["Helm", "Plate"]), ("B", ["Plate"])]
 
 
 def test_group_items_are_missing_for_everyone(log):
@@ -92,4 +98,5 @@ def test_remove_line_drops_only_one_match():
 
 
 def test_summarize_collapses_repeats():
-    assert pool.summarize(["Page", "Ring", "Page"]) == ["Page ×2", "Ring"]
+    items = [Item(n, name, False) for n, name in enumerate(["Page", "Ring", "Page"])]
+    assert pool.summarize(items) == [(0, "Page ×2"), (1, "Ring")]

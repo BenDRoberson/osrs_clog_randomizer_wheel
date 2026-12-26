@@ -1,18 +1,22 @@
-"""The page: inputs at the top, then the wheel or reel, the result and history."""
+"""The page: the wheel or reel, with the inputs, the result and history around it."""
 
 import hashlib
+import html
 import random
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from pathlib import Path
 from urllib.parse import urlencode
 
 import streamlit as st
+from streamlit.delta_generator import DeltaGenerator
 
 from osrs_clog_randomizer_wheel import pool, runeprofile
+from osrs_clog_randomizer_wheel.icons import icon
 from osrs_clog_randomizer_wheel.pool import Option
-from osrs_clog_randomizer_wheel.runeprofile import Log, ProfileNotFound, RuneProfileError
+from osrs_clog_randomizer_wheel.runeprofile import Item, Log, ProfileNotFound, RuneProfileError
 from osrs_clog_randomizer_wheel.spinner import spinner, start_spin, uses_wheel
 
 PAGES, ITEMS, OWN = "Random log page", "Random item", "My own list"
@@ -21,6 +25,13 @@ BALANCED, EQUAL = "Balanced by page", "Equal per item"
 MAX_FRIENDS = 4
 MISSING_SHOWN = 12
 SPINNER_KEY = "spinner"
+
+THEME = Path(__file__).with_name("theme.css")
+# Jagex asks for this exact wording: https://legal.jagex.com/docs/policies/fan-content-policy
+CREDIT = (
+    "Created using intellectual property belonging to Jagex Limited under the terms of "
+    "Jagex's Fan Content Policy. This content is not endorsed by or affiliated with Jagex."
+)
 
 _rng = random.SystemRandom()
 
@@ -33,7 +44,8 @@ class Result:
 
 
 def render() -> None:
-    st.set_page_config(page_title="OSRS goal randomizer", page_icon="🎲")
+    st.set_page_config(page_title="OSRS goal randomizer", page_icon="🎲", layout="wide")
+    st.html(THEME)
     state = st.session_state
     state.setdefault("spin", None)  # the Spin on screen, landed or not
     state.setdefault("spin_for", None)  # the Result it will become
@@ -45,28 +57,52 @@ def render() -> None:
         state.friends = st.query_params.get_all("friends")[:MAX_FRIENDS]
     roll_requested = state.pop("roll_requested", False)
 
-    st.title("What should I do next?", anchor=False)
-    mode = st.segmented_control(
-        "Pick from",
-        [PAGES, ITEMS, OWN],
-        default=PAGES,
-        required=True,
-        key="mode",
-        bind="query-params",
-        label_visibility="collapsed",
-        width="stretch",
-    )
+    # theme.css arranges these: in columns on a computer, in this order on a phone.
+    with st.container(key="window"):
+        st.title("What should I do next?", anchor=False, text_alignment="center")
+        sound = st.toggle(
+            "Sound",
+            value=True,
+            key="sound",
+            bind="query-params",
+            help="Your choice is saved in the page address.",
+        )
+        tabs = st.container(key="tabs")
+        with st.container(key="board"):
+            stage = st.container(key="stage")
+            goal = st.container(key="goal")
+            setup = st.container(key="setup")
+    st.caption(CREDIT, text_alignment="center")
 
-    logs: list[Log] = []
-    if mode == OWN:
-        options, problem = _own_list()
-    else:
-        logs = _players()
+    with setup:
+        mode = st.segmented_control(
+            "Pick from",
+            [PAGES, ITEMS, OWN],
+            default=PAGES,
+            required=True,
+            key="mode",
+            bind="query-params",
+            label_visibility="collapsed",
+            width="stretch",
+        )
+        loaded: dict[str, Log] = {}
+        if mode == OWN:
+            options, problem = _own_list()
+        else:
+            loaded = _players()
+    logs = list(loaded.values())
+    if mode != OWN:
         if not logs:
             state.spin = None
-            _history()
+            with stage:
+                spinner([], "", None, sound=sound, key=SPINNER_KEY, on_landed=_landed)
+            with setup:
+                _history()
             return
-        options, problem = _log_options(mode, logs)
+        enabled = _sections(mode, logs, tabs)
+        with setup:
+            balanced = mode == PAGES or _odds()
+        options, problem = _log_options(mode, logs, enabled, balanced)
     players = tuple(log.rsn for log in logs)
 
     # A spin belongs to the exact options it was drawn from. If a filter
@@ -79,29 +115,33 @@ def render() -> None:
         state.spin_for = Result(state.spin.winner, mode, players)
     spinning = bool(state.spin and not state.spin.landed)
 
-    if options:
-        spinner(options, board, state.spin, key=SPINNER_KEY, on_landed=_landed)
-    else:
-        st.info(problem)
+    with stage, st.container(key="wheel" if uses_wheel(options) else "reel"):
+        spinner(
+            options, board, state.spin, sound=sound, key=SPINNER_KEY, on_landed=_landed
+        )
 
     result: Result | None = state.result
     if result and (result.mode, result.players) != (mode, players):
         result = None
     verb, busy = ("Spin", "Spinning…") if uses_wheel(options) else ("Roll", "Rolling…")
-    st.button(
-        busy if spinning else f"{verb} again" if result else verb,
-        key="roll",
-        type="primary",
-        icon=":material/casino:",
-        width="stretch",
-        disabled=spinning or not options,
-        on_click=_request_roll,
-    )
-    if result and not spinning:
-        _result_card(result)
-    if mode != OWN:
-        _removed_note(mode)
-    _history()
+    with goal:
+        if loaded:
+            _player_status(loaded)
+        if not options:
+            st.info(problem)
+        st.button(
+            busy if spinning else f"{verb} again" if result else verb,
+            key="roll",
+            type="primary",
+            width="stretch",
+            disabled=spinning or not options,
+            on_click=_request_roll,
+        )
+        if result and not spinning:
+            _result_card(result)
+        if mode != OWN:
+            _removed_note(mode)
+        _history()
 
 
 # ---- Callbacks ----
@@ -161,7 +201,7 @@ def _load_log(name: str) -> Log:
     return runeprofile.fetch_log(name)
 
 
-def _players() -> list[Log]:
+def _players() -> dict[str, Log]:
     """Ask for names and load them. Empty if there is nothing safe to roll with."""
     rsn = st.text_input(
         "Your RSN",
@@ -185,7 +225,7 @@ def _players() -> list[Log]:
             "Enter your RSN to load your collection log. You need a "
             f"[RuneProfile]({runeprofile.SETUP_GUIDE_URL}) for this."
         )
-        return []
+        return {}
 
     logs: dict[str, Log] = {}
     failed = False
@@ -198,28 +238,10 @@ def _players() -> list[Log]:
             failed = True
             _load_problem(typed, error)
     if failed:
-        return []
+        return {}
 
     _save_names_to_url([log.rsn for log in logs.values()])
-    with st.container(horizontal=True, vertical_alignment="center"):
-        st.caption("  \n".join(_player_status(log) for log in logs.values()), width="content")
-        st.button(
-            "Refresh",
-            key="refresh",
-            type="tertiary",
-            icon=":material/refresh:",
-            help="Get the latest from RuneProfile.",
-            on_click=_refresh,
-            args=(list(logs),),
-        )
-    for log in logs.values():
-        if not log.obtained:
-            st.warning(
-                f"RuneProfile has no items for {_plain(log.rsn)}, so everything counts as "
-                "missing. The collection log probably hasn't been synced from the game "
-                f"yet: see the [setup guide]({runeprofile.SETUP_GUIDE_URL})."
-            )
-    return list(logs.values())
+    return logs
 
 
 def _save_names_to_url(names: list[str]) -> None:
@@ -245,7 +267,28 @@ def _load_problem(typed: str, error: RuneProfileError) -> None:
     st.error(message, title=f"Couldn't load {_plain(typed.strip())}")
 
 
-def _player_status(log: Log) -> str:
+def _player_status(logs: dict[str, Log]) -> None:
+    with st.container(horizontal=True, vertical_alignment="center", gap="xxsmall"):
+        st.markdown("  \n".join(_status_line(log) for log in logs.values()), width="content")
+        st.button(
+            "Refresh",
+            key="refresh",
+            type="tertiary",
+            icon=":material/refresh:",
+            help="Get the latest from RuneProfile.",
+            on_click=_refresh,
+            args=(list(logs),),
+        )
+    for log in logs.values():
+        if not log.obtained:
+            st.warning(
+                f"RuneProfile has no items for {_plain(log.rsn)}, so everything counts as "
+                "missing. The collection log probably hasn't been synced from the game "
+                f"yet: see the [setup guide]({runeprofile.SETUP_GUIDE_URL})."
+            )
+
+
+def _status_line(log: Log) -> str:
     parts = [f"**{_plain(log.rsn)}**", f"{log.obtained:,} / {log.total:,} slots"]
     if log.account_type:
         parts.insert(1, _plain(log.account_type))
@@ -254,13 +297,12 @@ def _player_status(log: Log) -> str:
     return " · ".join(parts)
 
 
-def _log_options(mode: str, logs: list[Log]) -> tuple[list[Option], str]:
-    """The section and odds controls, and the options they leave."""
-    state = st.session_state
+def _sections(mode: str, logs: list[Log], place: DeltaGenerator) -> list[str]:
+    """The tabs along the top. Returns the sections that are switched on."""
     build = pool.page_options if mode == PAGES else pool.item_options
     all_sections = pool.sections(logs)
-    counts = {s: len(build(logs, [s], state.removed)) for s in all_sections}
-    enabled = st.pills(
+    counts = {s: len(build(logs, [s], st.session_state.removed)) for s in all_sections}
+    return place.pills(
         "Sections",
         all_sections,
         selection_mode="multi",
@@ -269,27 +311,39 @@ def _log_options(mode: str, logs: list[Log]) -> tuple[list[Option], str]:
         key="sections",
         persist_state="session",
         help="Tap to turn a section on or off. The number is how many things are left to roll.",
+        width="stretch",
     )
-    balanced = True
-    if mode == ITEMS:
-        odds = st.segmented_control(
-            "Odds",
-            [BALANCED, EQUAL],
-            default=BALANCED,
-            required=True,
-            key="odds",
-            persist_state="session",
-            help=(
-                f"**{BALANCED}:** picks a log page, then an item from it, so big pages "
-                f"don't take over.\n\n**{EQUAL}:** every missing item has the same chance."
-            ),
-        )
-        balanced = odds == BALANCED
 
+
+def _odds() -> bool:
+    """Whether to balance the odds by page."""
+    odds = st.segmented_control(
+        "Odds",
+        [BALANCED, EQUAL],
+        default=BALANCED,
+        required=True,
+        key="odds",
+        persist_state="session",
+        help=(
+            f"**{BALANCED}:** picks a log page, then an item from it, so big pages "
+            f"don't take over.\n\n**{EQUAL}:** every missing item has the same chance."
+        ),
+        width="stretch",
+    )
+    return odds == BALANCED
+
+
+def _log_options(
+    mode: str, logs: list[Log], enabled: list[str], balanced: bool
+) -> tuple[list[Option], str]:
+    """What can be rolled, and what to say if that is nothing."""
+    removed = st.session_state.removed
     if mode == PAGES:
-        options = pool.page_options(logs, enabled, state.removed)
+        build = pool.page_options
+        options = pool.page_options(logs, enabled, removed)
     else:
-        options = pool.item_options(logs, enabled, state.removed, balanced=balanced)
+        build = pool.item_options
+        options = pool.item_options(logs, enabled, removed, balanced=balanced)
 
     if not enabled:
         problem = "Turn on at least one section to roll."
@@ -307,34 +361,49 @@ def _log_options(mode: str, logs: list[Log]) -> tuple[list[Option], str]:
 
 def _result_card(result: Result) -> None:
     option = result.option
-    with st.container(border=True, key="result"):
-        st.subheader(_plain(option.name), anchor=False)
-        if result.mode == PAGES:
-            st.caption(_plain(option.detail))
-            for player, names in option.missing:
-                _missing(player if len(option.missing) > 1 else None, names)
-        elif result.mode == ITEMS:
-            st.markdown(f"Found on: {_plain(option.detail)}")
+    with st.container(key="result"):
+        with st.container(key="headline", horizontal=True, vertical_alignment="center"):
+            if picture := icon(option.icon_id):
+                st.html(f'<img class="goal-icon" src="{picture}" alt="">', width="content")
+            with st.container(gap=None, width="content"):
+                st.markdown(
+                    f"New goal from {_plain(option.detail)}" if result.mode == PAGES else "New goal"
+                )
+                st.subheader(_plain(option.name), anchor=False)
+                if result.mode == ITEMS:
+                    st.markdown(f"Found on: {_plain(option.detail)}")
+                elif len(option.missing) == 1:
+                    obtained = option.total - len(option.missing[0][1])
+                    st.markdown(f"Obtained: :yellow[**{obtained}/{option.total}**]")
+        for player, items in option.missing:
+            _missing(player if len(option.missing) > 1 else None, items)
         with st.container(horizontal=True):
-            st.button(
-                "Remove and go again",
-                key="remove",
-                icon=":material/block:",
-                on_click=_remove_and_roll,
-            )
+            st.button("Remove and go again", key="remove", on_click=_remove_and_roll)
             if result.mode != OWN:
-                st.link_button("Open wiki", _wiki_url(option), icon=":material/open_in_new:")
+                st.link_button("Open wiki", _wiki_url(option), type="tertiary")
 
 
-def _missing(player: str | None, names: tuple[str, ...]) -> None:
+def _missing(player: str | None, items: tuple[Item, ...]) -> None:
     who = f"**{_plain(player)}** needs" if player else "Missing"
-    entries = [_plain(name) for name in pool.summarize(names)]
+    entries = pool.summarize(items)
     if len(entries) <= MISSING_SHOWN:
-        st.markdown(f"{who} {len(names)}: {', '.join(entries)}")
+        st.markdown(f"{who} {len(items)}:")
+        _slots(entries)
         return
-    st.markdown(f"{who} {len(names)}, including {', '.join(entries[:MISSING_SHOWN])}")
-    with st.expander(f"Show all {len(names)}"):
-        st.markdown(", ".join(entries))
+    st.markdown(f"{who} {len(items)}, including:")
+    _slots(entries[:MISSING_SHOWN])
+    with st.expander(f"Show all {len(items)}"):
+        _slots(entries)
+
+
+def _slots(entries: list[tuple[int, str]]) -> None:
+    """Items in a grid, like a page of the collection log."""
+    slots = []
+    for item_id, name in entries:
+        picture = icon(item_id)
+        image = f'<img src="{picture}" alt="">' if picture else ""
+        slots.append(f"<li>{image}<span>{html.escape(name)}</span></li>")
+    st.html(f'<ul class="slots">{"".join(slots)}</ul>')
 
 
 def _removed_note(mode: str) -> None:

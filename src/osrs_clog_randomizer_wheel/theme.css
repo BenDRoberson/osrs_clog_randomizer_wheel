@@ -1,0 +1,218 @@
+/* Makes the page look like the in-game collection log. Every rule starts from a
+   key set in ui.py. The wheel and reel are styled in spinner.css. */
+:root {
+  --log-dark: #0e0e0c;
+  --log-panel: #494034;
+  --log-inset: #3a3227;
+  --log-trim: #7a6c55;
+  --log-tab: #6a5a42;
+  --log-orange: #ff981f;
+  --log-yellow: #ffe000;
+}
+
+/* The window */
+.st-key-window {
+  max-width: 72rem;
+  position: relative;
+  margin: 0 auto;
+  padding: 0.5rem 1.25rem 1.25rem;
+  gap: 0;
+  border: 3px solid var(--log-dark);
+  background: var(--log-panel);
+  box-shadow: inset 0 0 0 2px var(--log-trim);
+}
+.st-key-window h1,
+.st-key-window h3 {
+  color: var(--log-orange);
+  text-shadow: 2px 2px 0 #000;
+}
+.st-key-window h1 {
+  padding: 0.5rem 0 0.9rem;
+}
+
+/* The sound switch, in the top corner */
+.st-key-sound {
+  position: absolute;
+  top: 1.6rem;
+  right: 1.25rem;
+  width: auto;
+}
+
+/* Sections, as the tabs of the log */
+.st-key-sections [role="toolbar"] {
+  gap: 0.35rem;
+}
+.st-key-sections [role="toolbar"] button {
+  min-height: 2.6rem;
+  border: 2px solid var(--log-dark);
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+  background: #2b251c;
+  color: #b3a487;
+}
+.st-key-sections [role="toolbar"] button[aria-pressed="true"] {
+  border-color: var(--log-dark);
+  background: var(--log-tab);
+  color: var(--log-orange);
+}
+.st-key-sections [role="toolbar"] button p,
+.st-key-roll button p {
+  font-family: "Jersey 20", monospace;
+  text-shadow: 1px 1px 0 #000;
+}
+.st-key-sections [role="toolbar"] button p {
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+/* Either-or choices */
+.st-key-window [role="radiogroup"] button {
+  min-height: 2.6rem;
+  border-color: var(--log-dark);
+  background: #2b251c;
+  color: #d3c5a8;
+}
+.st-key-window [role="radiogroup"] button[aria-checked="true"] {
+  border-color: var(--log-dark);
+  background: var(--log-tab);
+  color: var(--log-yellow);
+}
+.st-key-window [role="toolbar"] button:hover,
+.st-key-window [role="radiogroup"] button:hover {
+  color: #fff;
+}
+
+/* The board. Two columns, but one on a phone. The order in ui.py is stage (the
+   wheel or reel), goal (button and result), setup (what to pick from). */
+.st-key-board {
+  display: grid;
+  grid-template: "stage goal" auto "setup goal" 1fr / minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1.5rem 1.75rem;
+  padding: 1.5rem;
+  border: 2px solid var(--log-dark);
+  background: var(--log-inset);
+}
+.st-key-board > * {
+  width: 100%;
+  min-width: 0;
+}
+.st-key-board > :has(> .st-key-stage),
+.st-key-stage {
+  grid-area: stage;
+}
+.st-key-board > :has(> .st-key-goal),
+.st-key-goal {
+  grid-area: goal;
+}
+.st-key-board > :has(> .st-key-setup),
+.st-key-setup {
+  grid-area: setup;
+}
+/* Your own list: typing comes first. */
+.st-key-board:has(.st-key-own_text) {
+  grid-template-areas: "stage setup" "stage goal";
+}
+/* The reel is wide and short. */
+.st-key-board:has(.st-key-reel) {
+  grid-template-areas: "stage stage" "setup goal";
+}
+/* No name yet, so nothing to roll. */
+.st-key-board:not(:has(.st-key-roll)) {
+  grid-template-areas: "stage setup" "stage setup";
+}
+@media (max-width: 48rem) {
+  .st-key-window {
+    padding: 0.25rem 0.5rem 0.5rem;
+  }
+  .st-key-sound {
+    position: static;
+    margin: 0 auto 0.5rem;
+  }
+  .st-key-board.st-key-board {
+    display: flex;
+    padding: 1rem 0.75rem;
+  }
+  .st-key-board:not(:has(.st-key-roll)) > :has(> .st-key-setup) {
+    order: -1;
+  }
+}
+
+/* The spin button */
+.st-key-roll button {
+  min-height: 3.6rem;
+  border: 2px solid var(--log-dark);
+  background: #7d1f14;
+  box-shadow: inset 0 0 0 2px #b8503f;
+  color: var(--log-yellow);
+}
+.st-key-roll button:hover {
+  border-color: var(--log-dark);
+  background: #962a1c;
+  color: var(--log-yellow);
+}
+.st-key-roll button:disabled {
+  border-color: var(--log-dark);
+  background: #41201a;
+  box-shadow: inset 0 0 0 2px #6b3a30;
+  color: #c9b99a;
+}
+.st-key-roll button p {
+  font-size: 2rem;
+  line-height: 1;
+  text-shadow: 2px 2px 0 #000;
+}
+
+/* The result */
+.st-key-result {
+  padding: 1.1rem 1.25rem 1.25rem;
+  border: 2px solid var(--log-dark);
+  background: var(--log-panel);
+  box-shadow: inset 0 0 0 2px var(--log-trim);
+  animation: drop-in 0.35s ease-out;
+}
+@keyframes drop-in {
+  from {
+    transform: translateY(-14px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .st-key-result {
+    animation: none;
+  }
+}
+.st-key-result a {
+  color: var(--log-orange);
+}
+.goal-icon {
+  display: block;
+  width: 72px;
+  height: 64px;
+  image-rendering: pixelated;
+}
+.st-key-window .slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.4rem, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.st-key-window .slots li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0.6rem 0.35rem 0.5rem;
+  border: 1px solid var(--log-dark);
+  background: var(--log-inset);
+  font-size: 0.9rem;
+  line-height: 1.2;
+  text-align: center;
+}
+.slots img {
+  width: 36px;
+  height: 32px;
+  image-rendering: pixelated;
+}
